@@ -1,0 +1,91 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# 1. Leitura
+data = pd.read_csv(r"C:\Users\itama\PycharmProjects\Astro\Pleiades.csv", sep=",")
+
+# Converter para numérico para evitar erros
+cols = ['ra', 'dec', 'g_rp', 'pmra', 'pmdec', 'parallax']
+for col in cols:
+    data[col] = pd.to_numeric(data[col], errors='coerce')
+
+data = data.dropna() # Limpeza básica
+
+# Configuração visual
+plt.style.use('dark_background')
+plt.rc('font', size = 12)
+
+# --- GRÁFICO 1: O CÉU (RA vs DEC) ---
+print(f"Total de estrelas: {len(data)}")
+plt.figure(figsize = (10,8))
+plt.scatter(data['ra'], data['dec'], s = 1 , c = 'cyan', alpha = 0.5)
+plt.title("Mapa do Céu (Dados Brutos)")
+plt.xlabel('RA')
+plt.ylabel('DEC')
+plt.show()
+
+# --- FILTRO DE MAGNITUDE (CORRIGIDO) ---
+# Em vez de < 2.5 (só as gigantes), vamos pegar até magnitude 13 (médias)
+# Se quiser ver TODAS, comente a linha abaixo.
+data_filtro_brilho = data.loc[data['g_rp'] < 18]
+print(f"Estrelas após filtro de brilho: {len(data_filtro_brilho)}")
+
+# --- GRÁFICO 2: MOVIMENTO PRÓPRIO (PMRA vs PMDEC) ---
+plt.figure(figsize = (10,8))
+plt.scatter(data_filtro_brilho['pmra'], data_filtro_brilho['pmdec'], s = 1 , c = 'cyan', alpha = 0.5)
+plt.title("Movimento Próprio (Procure o aglomerado aqui)")
+plt.xlabel('PMRA (mas/yr)')
+plt.ylabel('PMDEC (mas/yr)')
+
+# Focando o zoom onde as Plêiades costumam estar para você ver o grupo
+plt.xlim(-50, 100)
+plt.ylim(-100, 50)
+plt.grid(True, alpha=0.3)
+plt.show()
+
+# --- RECORTE FINAL (ISOLANDO AS PLÊIADES) ---
+# Valores aproximados das Plêiades: pmRA ~20, pmDEC ~ -45
+# Vamos criar uma "caixa" em volta desses valores.
+
+# Lógica correta: Maior que o mínimo E Menor que o máximo
+recorte = data.loc[ (data['pmra'] > 15) & (data['pmra'] < 25) ]
+recorte = recorte.loc[ (recorte['pmdec'] > -55) & (recorte['pmdec'] < -35) ]
+
+print(f"Estrelas no recorte final (Candidatas a Plêiades): {len(recorte)}")
+
+if len(recorte) > 0:
+    # --- GRÁFICO 3: HISTOGRAMA DE PARALAXE ---
+    plt.figure(figsize = (10,8))
+    # bins='auto' ajuda a ajustar as barras automaticamente
+    plt.hist(recorte['parallax'], bins = 30, color = 'red', alpha = 0.8, label = 'Parallax')
+    plt.title("Histograma de Paralaxe (Distância)")
+    plt.xlabel('Parallax (mas)')
+    plt.ylabel('Contagem')
+    plt.legend()
+    plt.show()
+else:
+    print("O recorte ficou vazio. Tente alargar os valores de pmra e pmdec.")
+
+#Região do histograma que será feita a média da paralaxe do intervalo
+pleiades = recorte[recorte['parallax'] >= 5.0]
+pleiades = pleiades.loc[pleiades['parallax'] <= 9.5]
+
+#Cálculo da paralexe média em segundo de arco
+p = np.mean(pleiades['parallax'])
+print(f"A média da paralaxe no intervalo é {p:.2f} segundos de arco/ano")
+
+#A distância em parsec sendo que a paralaxe foi medida em segundo de arco
+pleiades_dist_parsec = 1000/p
+
+#Calculando a distância com o fator de conversão 3.26
+pleiades_dist_anosluz = pleiades_dist_parsec * 3.26
+print(f"Distância calculada: {pleiades_dist_parsec:.2f} parsecs ou {pleiades_dist_anosluz:.2f} anos-luz")
+
+#Erro percentual apenas para o caso das Pleiades em que a distância oficial
+#do Hubble é 444 anos-luz
+err = pleiades_dist_anosluz/444
+print(f"Erro percentual dos dados do Hubble {err:.1f} %")
+print()
+print("Créditos: <<<Prof. Itamar Fernandes - Colíder/MT>>> ;)")
+print("Agradecimento especial: https://gaia.aip")
